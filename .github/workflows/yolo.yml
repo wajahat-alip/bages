@@ -1,0 +1,58 @@
+name: YOLO — Auto-merge PR without review
+
+# Automatically merges any open, non-draft pull request when the "yolo" label is added.
+# Uses GH_PAT if configured (recommended so the merge is attributed to your account),
+# falling back to GITHUB_TOKEN.
+
+on:
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: yolo-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  yolo-merge:
+    if: github.event.label.name == 'yolo' && github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Merge PR without review (YOLO)
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GH_PAT || secrets.PAT_TOKEN || secrets.PERSONAL_ACCESS_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const pr = context.payload.pull_request;
+            if (pr.draft) {
+              core.info(`Skipping PR #${pr.number}: still marked as draft.`);
+              return;
+            }
+
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const maxAttempts = 5;
+
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+              try {
+                await github.rest.pulls.merge({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: pr.number,
+                  merge_method: 'merge',
+                  commit_title: `YOLO merge: ${pr.title}`,
+                });
+                core.info(`Merged PR #${pr.number} without review (YOLO)!`);
+                return;
+              } catch (err) {
+                const status = err.status || 0;
+                if (attempt < maxAttempts && (status === 405 || status === 409)) {
+                  core.info(`PR #${pr.number} mergeability not ready (HTTP ${status}); retrying in 3s...`);
+                  await sleep(3000);
+                  continue;
+                }
+                throw err;
+              }
+            }

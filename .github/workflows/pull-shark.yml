@@ -1,0 +1,67 @@
+name: Pull Shark — Automated PR & Merge
+
+# Creates N branches, commits log entries, opens PRs, and merges them automatically.
+# Requires a Personal Access Token with 'repo' scope stored in repository secret GH_PAT
+# so PRs are authored by your GitHub user (not github-actions[bot]).
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: 'Number of PRs to create and merge (Base: 2, Bronze: 16, Silver: 128, Gold: 1024)'
+        required: true
+        default: '2'
+        type: string
+      delete_branches:
+        description: 'Delete temporary branches after merging'
+        required: false
+        default: true
+        type: boolean
+      git_user_name:
+        description: 'Git author name (optional; defaults to PAT owner)'
+        required: false
+        default: ''
+        type: string
+      git_user_email:
+        description: 'Git author email (optional; defaults to PAT noreply email)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: badge-pr-automation-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  pull-shark:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Validate Personal Access Token secret
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.PAT_TOKEN || secrets.PERSONAL_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Missing Personal Access Token secret (GH_PAT). Create a PAT with 'repo' scope and save it in Settings -> Secrets and variables -> Actions -> GH_PAT."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Create, open, and merge Pull Shark PRs
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.PAT_TOKEN || secrets.PERSONAL_ACCESS_TOKEN }}
+          GH_OWNER: ${{ github.repository_owner }}
+          GH_REPO: ${{ github.event.repository.name }}
+          PR_COUNT: ${{ inputs.count }}
+          DELETE_BRANCHES: ${{ inputs.delete_branches }}
+          GIT_USER_NAME: ${{ inputs.git_user_name }}
+          GIT_USER_EMAIL: ${{ inputs.git_user_email }}
+        run: bash ./scripts/get-pull-shark.sh
