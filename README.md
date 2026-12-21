@@ -69,3 +69,5 @@ GitHub Actions' built-in `GITHUB_TOKEN` creates PRs as `github-actions[bot]`, wh
 
 - Profile badges typically update within **24 hours**.
 - If earning badges on a private repository, enable **Include private contributions on my profile** in GitHub profile settings.
+
+<!-- Updated: 2026-12-21 -->
